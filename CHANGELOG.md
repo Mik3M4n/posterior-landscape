@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 — GW population mass-plane viewer — 2026-11-23
+
+- Bundle the optional [local viewer](viewer/README.md) (viewer v2.2.1) for
+  gravitational-wave population reconstructions in the ordered component-mass
+  plane. Explore the 3D median surface with selectable feature labels and
+  uncertainty regions, or animate the surface using the matching posterior draws.
+- Export a paper figure with optional mass marginals, independent 1D markers,
+  projected 2D features, and the saved overlap and capture fractions.
+- The viewer opens existing supported results, including v0.8.8 mass-plane runs,
+  without rerunning the analysis. Feature measurements, result schemas and
+  default analysis dependencies are unchanged. Analysis checkpoints remain
+  version-specific.
+
 ## 0.8.8 — 2026-10-13
 
 - Add `analysis.matching_policy = coherent` as the corrected default. Match

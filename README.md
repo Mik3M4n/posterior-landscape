@@ -8,10 +8,10 @@
 **Morphological features and uncertainty in posterior density landscapes.**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Version 0.8.8](https://img.shields.io/badge/version-0.8.8-60dfce?style=flat-square&labelColor=111326)](CHANGELOG.md)
+[![Version 0.9.0](https://img.shields.io/badge/version-0.9.0-60dfce?style=flat-square&labelColor=111326)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f1b06c?style=flat-square&labelColor=111326)](LICENSE)
 
-[Quickstart](#quickstart) · [Inputs](#inputs) · [Outputs](#outputs) · [Output reference](docs/outputs.md) · [Citation](#citation)
+[Quickstart](#quickstart) · **[GW mass-plane viewer](viewer/README.md)** · [Inputs](#inputs) · [Outputs](#outputs) · [Output reference](docs/outputs.md) · [Citation](#citation)
 
 </div>
 
@@ -27,6 +27,19 @@ The interface supports generic coordinates and ordered component-mass
 distributions. Independent marginal analysis, joint-to-marginal comparisons,
 ordered-tail summaries, and associations with an aligned external parameter are
 available as optional analyses.
+
+## New in 0.9.0: GW population mass-plane viewer
+
+Explore a reconstructed binary population in the plane of primary and secondary
+component masses. Rotate the median density surface, select peaks, valleys or
+shoulders, and inspect their uncertainties. Export a paper figure with marginal
+distributions, or add the original posterior draws to animate the mass plane.
+
+[![Median density on the binary component-mass plane, with four peaks, two valleys and a high-mass shoulder labelled.](viewer/images/mass-plane-surface.png)](viewer/README.md)
+
+**[Run the viewer locally](viewer/README.md#run-locally)** ·
+[Which files do I need?](viewer/README.md#open-a-run) ·
+[What do the contours mean?](viewer/SCIENCE.md)
 
 ## What you get
 
@@ -181,6 +194,9 @@ For a completed 2D analysis:
 Then open **`results.h5`** for the draw-level measurements and masks needed for
 custom plots or post-processing. Keep the original input: the result archive
 does not reproduce the complete density-draw file.
+
+For a gravitational-wave mass reconstruction, you can open `results.h5` directly
+in the [local mass-plane viewer](viewer/README.md#open-a-run).
 
 ### Choose a report profile
 
@@ -376,9 +392,15 @@ edited for your machine.
 
 ## Citation
 
-Software metadata is in [CITATION.cff](CITATION.cff). Please cite the accompanying
-methods paper when using the package in research, and report the package version
-and scientific configuration alongside the results.
+If you use `posterior-landscape` or its viewer in your research, please cite the
+methods paper:
+
+Michele Mancarella, Viola De Renzis and Alessandro Agapito (2026),
+[*posterior-landscape: morphological feature finding in two-dimensional probability densities*](https://arxiv.org/abs/2610.40272),
+arXiv:2610.40272.
+
+Software metadata is in [CITATION.cff](CITATION.cff). Please also report the
+package version and analysis settings used for your results.
 
 ## Contributing
 

@@ -3312,6 +3312,7 @@ def _completed_topology_compatibility(
         ("0", "6"),
         ("0", "7"),
         ("0", "8"),
+        ("0", "9"),
     }
     if _release_series(manifest.get("package_version", "")) not in compatible_releases:
         return False, "", "the completed run is not topology-compatible"

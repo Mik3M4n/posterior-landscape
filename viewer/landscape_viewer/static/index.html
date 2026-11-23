@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Posterior Landscape Viewer</title>
+  <meta name="description" content="Explore posterior mass landscapes, feature probabilities, and posterior realizations.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/paper.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img src="/static/favicon.svg" alt="" width="30" height="30"><div>posterior<span>landscape</span><small>POPULATION VIEWER</small></div></div>
+  <div class="dataset-tag" id="datasetTag">No dataset loaded</div>
+  <button id="endSession" class="text-button">End session & delete files</button>
+  <button id="openUpload" class="button">Upload results <span aria-hidden="true">＋</span></button>
+</header>
+<div class="workspace">
+<aside class="sidebar" aria-label="Visualization controls">
+  <div class="sidebar-heading"><h1>Explore the landscape</h1><span class="eyebrow">DISPLAY CONTROLS</span></div>
+  <details class="panel" id="uploadPanel" open>
+    <summary>Dataset <span id="fileStatus" class="subtle">Upload</span></summary>
+    <div class="panel-body">
+      <label>Reference catalogue<select id="referenceChoice"><option value="">Choose a catalogue…</option></select></label>
+      <p id="referenceDescription" class="help">Optional reference catalogues appear here when installed on this computer.</p>
+      <button id="openReference" class="button full" disabled>Open reference catalogue</button>
+      <p class="help">Or upload your own analysis:</p>
+      <label id="dropzone" class="dropzone" for="fileInput"><strong>Drop a ZIP or individual files</strong><span>results.h5 · density draws · 1D products</span><span class="button small">Choose files</span></label>
+      <input id="fileInput" type="file" multiple accept=".zip,.h5,.hdf5,.csv,.npz,.json" class="visually-hidden">
+      <progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uploadMessage" class="help" role="status"></p>
+      <div id="fileChoices" hidden>
+        <label>Results file<select id="resultsChoice"></select></label>
+        <label>Posterior densities <span class="subtle">optional</span><select id="densityChoice"></select></label>
+        <label id="poolChoiceLabel" hidden>Viewer draw pool<select id="poolChoice"></select></label>
+        <button id="loadData" class="button primary full">Open landscape</button>
+      </div>
+      <p class="help">Add density draws to enable movies. The 1D catalogue and matching CSVs enable marginal features, extents and correspondence metrics. If your ZIP contains both full and essential outputs, select the full results for a paper figure.</p>
+      <details><summary>Density file dataset names</summary><div class="panel-body"><label>Density array<input data-dataset="density" value="p"></label><div class="form-grid"><label>m₁<input data-dataset="m1" value="m1"></label><label>m₂<input data-dataset="m2" value="m2"></label><label>Mask<input data-dataset="mask" value="mask"></label><label>Weights<input data-dataset="weights" value="weights"></label><label>Chain ID<input data-dataset="chain" value="chain_id"></label></div><label>Saved association array <span class="subtle">optional</span><input data-dataset="parameter" placeholder="Auto-detect; e.g. theta"></label><p class="help">Only needed if the saved association parameter cannot be matched automatically. Other numeric parameters are discovered automatically.</p></div></details>
+      <button id="newDataset" class="text-button">Start a new dataset</button>
+    </div>
+  </details>
+  <div id="controls" class="disabled-controls" aria-disabled="true">
+  <details class="panel" open>
+    <summary>Pin features <span id="selectionCount" class="subtle">0 selected</span></summary>
+    <div class="panel-body feature-body">
+      <div class="row-between"><div class="button-group"><button id="selectAll" class="text-button">All</button><button id="selectNone" class="text-button">None</button></div><span class="column-heading" title="Unconditional morphology recovery across the full posterior">P<sub>morph</sub></span></div>
+      <div id="featureList"><p class="help">The complete feature catalogue appears here after loading.</p></div>
+      <p class="help">Percentages show posterior recovery. Pin any feature; click its name for details.</p>
+    </div>
+  </details>
+  <details class="panel" open>
+    <summary>Annotations & uncertainty</summary>
+    <div class="panel-body">
+      <label class="check"><input type="checkbox" data-view="geometry" checked> Markers and trajectories</label>
+      <label class="check"><input type="checkbox" data-view="labels" checked> Feature labels</label>
+      <label class="check"><input type="checkbox" data-view="uncertainty" checked> Uncertainty boundaries</label>
+      <div class="inline-checks"><label class="check"><input type="checkbox" data-view="level50" checked> 50%</label><label class="check"><input type="checkbox" data-view="levelouter" checked> <span id="outerLabel">90%</span></label></div>
+      <div class="form-grid"><label>Contour colours<select id="contourColorMode"><option value="feature">Match feature colours</option><option value="custom">Custom colour</option></select></label><label>Line colour<input id="contourColor" type="color" value="#739cff" disabled></label></div>
+      <p class="help">Changes uncertainty boundaries only. Click a feature name to set its own contour colour.</p>
+      <label class="check"><input type="checkbox" data-view="valley_shading" checked> Shade valley corridors</label>
+      <label class="check"><input type="checkbox" data-view="other_shading"> Shade other regions</label>
+      <label>Include in labels</label><div class="inline-checks"><label class="check"><input type="checkbox" data-prob="P_morph"> P<sub>morph</sub></label><label class="check"><input type="checkbox" data-prob="P_loc"> P<sub>loc</sub></label><label class="check"><input type="checkbox" data-prob="P_reg"> P<sub>reg</sub></label></div>
+      <label class="check"><input type="checkbox" data-view="show_name" checked> Feature name in labels</label>
+      <label>Position beside name<select data-view="position"><option value="off">Hidden</option><option value="median">Median only</option><option value="interval">Median and 90% interval</option></select></label>
+      <p class="help">Same positions and central 90% marginal intervals as the table, in M☉. Valleys show trajectory endpoints. These posterior summaries stay fixed during movies.</p>
+      <label>Strength in labels<select data-view="strength"><option value="off">Hidden</option><option value="median">Posterior median</option><option value="interval">Median and 68.3% interval</option></select></label>
+      <p class="help">Uses the same valid-measurement summary as the table: A<sub>P</sub>, A<sub>V</sub> or Δα. Compare strengths within the same feature type.</p>
+    </div>
+  </details>
+  <details class="panel" open>
+    <summary>Labels by feature class</summary>
+    <div class="panel-body">
+      <p class="help">Customize peaks, valleys, ridges and other classes separately. Individual feature choices take precedence. The main Feature labels switch turns all feature labels off.</p>
+      <div id="classLabelControls"><p class="help">Load a dataset to see its feature classes.</p></div>
+      <p class="help">Hiding labels keeps the selected markers, curves and uncertainty regions. Click Update preview after changing a choice.</p>
+    </div>
+  </details>
+  <details class="panel" open>
+    <summary>Camera <button id="resetCamera" class="text-button compact" type="button">Reset</button></summary>
+    <div class="panel-body sliders">
+      <label>Azimuth <output data-for="azimuth">−62°</output><input type="range" data-view="azimuth" min="-180" max="180" step="1" value="-62"></label>
+      <label>Elevation <output data-for="elevation">32°</output><input type="range" data-view="elevation" min="5" max="85" step="1" value="32"></label>
+      <label>Zoom <output data-for="zoom">1.30</output><input type="range" data-view="zoom" min="0.6" max="1.8" step="0.01" value="1.3"></label>
+      <label>Surface height <output data-for="height">0.62</output><input type="range" data-view="height" min="0.1" max="1.5" step="0.01" value="0.62"></label>
+      <div class="button-group"><button class="button small" data-camera="default">Default</button><button class="button small" data-camera="overhead">Overhead</button><button class="button small" data-camera="low">Low angle</button></div>
+    </div>
+  </details>
+  <details class="panel" id="parameterOptions">
+    <summary>External parameters</summary>
+    <div class="panel-body">
+      <label class="check"><input type="checkbox" data-view="parameter_panel"> Show beside figure and movie</label>
+      <div id="parameterList"><p class="help">Load results to see available parameters.</p></div>
+      <p class="help">Choose up to four. Click a name to rename it or supply a mathematical plot label. One gives a marginal; several give a corner plot. The posterior stays fixed, while markers follow each movie draw.</p>
+    </div>
+  </details>
+  <details class="panel">
+    <summary>Appearance</summary>
+    <div class="panel-body">
+      <label data-surface-only>Title<input type="text" data-view="title" maxlength="160"></label>
+      <div class="inline-checks"><label class="check" data-surface-only><input type="checkbox" data-view="caption" checked> Title</label><label class="check" data-surface-only><input type="checkbox" data-view="axes" checked> Axes</label><label class="check"><input type="checkbox" data-view="legend" checked> Key</label></div>
+      <label>Palette<select data-view="cmap"><option>magma</option><option>inferno</option><option>viridis</option><option>plasma</option><option>cividis</option></select></label>
+      <div class="form-grid"><label>Label size<input type="number" data-view="label_size" min="7" max="26" step="1"></label><label>Line width<input type="number" data-view="line_width" min=".25" max="4" step=".25"></label></div>
+      <label data-surface-only>Display density floor<input type="number" data-view="density_floor" min="0.000000001" step="any"></label>
+      <div class="form-grid" data-surface-only><label>Light azimuth<input type="number" data-view="light_azimuth" min="0" max="360"></label><label>Light altitude<input type="number" data-view="light_altitude" min="0" max="90"></label></div>
+    </div>
+  </details>
+  </div>
+</aside>
+<main>
+  <div class="view-toolbar">
+    <div class="tabs" role="tablist" aria-label="Product"><button id="figureTab" role="tab" aria-selected="true" aria-controls="figureProduct" class="active">3D surface</button><button id="paperTab" role="tab" aria-selected="false" aria-controls="paperProduct">Paper figure</button><button id="movieTab" role="tab" aria-selected="false" aria-controls="movieProduct">Movie</button></div>
+    <div class="saved-controls"><select id="savedViews" aria-label="Saved views"><option value="">Saved views</option></select><button id="saveView" class="button small" disabled>Save version</button></div>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <section id="figureProduct" role="tabpanel" aria-labelledby="figureTab">
+    <div class="scene" id="scene">
+      <div id="emptyScene" class="empty-scene"><span class="eyebrow">YOUR POSTERIOR, IN THREE DIMENSIONS</span><h2>Open a mass landscape</h2><p>Upload your results to explore the surface,<br>pin features and choose a perspective.</p><button id="emptyUpload" class="button primary">Upload results</button></div>
+      <img id="surfacePreview" alt="Posterior median mass surface with selected feature annotations" hidden>
+      <div id="hotspots" aria-label="Feature details on the surface"></div>
+      <div id="stale" class="scene-badge" hidden>Settings changed · update preview</div>
+    </div>
+    <div class="under-scene"><span id="sceneNote" class="help">Native density grid · same rendering as the notebook</span><button id="updatePreview" class="button" disabled>Update preview</button></div>
+    <div class="export-bar"><div><strong>Export figure</strong><span class="help">The current settings are rendered afresh.</span></div><label class="inline-label">Name<input data-view="export_name" value="landscape" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" maxlength="80" style="width:145px"></label><label class="inline-label">Size<select data-view="width"><option value="640">640 × 360</option><option value="1280">1280 × 720</option><option value="1600">1600 × 900</option><option value="1920">1920 × 1080</option><option value="2560">2560 × 1440</option><option value="3840">3840 × 2160 · 4K</option></select></label><button id="exportFigure" class="button primary" disabled>Generate PNG & PDF</button></div>
+  </section>
+  <section id="paperProduct" role="tabpanel" aria-labelledby="paperTab" hidden>
+    <div class="paper-heading"><div><h2>Paper figure</h2><p class="help">Show the joint density alone or compare its features with the two mass marginals. Use <strong>Pin features</strong> on the left to choose joint structures; click a feature name to change its label, colour or uncertainties.</p></div></div>
+    <p id="paperHint" class="callout" role="status">Open a catalogue to make a paper figure.</p>
+    <fieldset id="paperControls" class="paper-controls" disabled>
+      <legend class="visually-hidden">Paper figure settings</legend>
+      <div class="paper-main-settings">
+        <div><h3>Joint density</h3>
+          <label class="check"><input type="checkbox" data-paper="density_hpd"> Population-density contours</label>
+          <label class="check"><input type="checkbox" data-paper="posterior_geometry"> Posterior feature positions &amp; trajectories</label>
+          <label class="check"><input type="checkbox" data-paper="reference_geometry"> Reference maxima, saddles &amp; ridges</label>
+        </div>
+        <div><h3>Marginal panels</h3>
+          <div class="inline-checks"><label class="check"><input type="checkbox" data-paper="m1"> Top · m₁</label><label class="check"><input type="checkbox" data-paper="m2"> Right · m₂</label></div>
+          <label class="check"><input type="checkbox" data-paper="marginal_band"> Marginal-density credible band</label>
+          <label class="check"><input type="checkbox" data-paper="markers"> Independent 1D feature markers</label>
+          <label class="check"><input type="checkbox" data-paper="marker_intervals"> 1D location intervals</label>
+        </div>
+        <div><h3>Joint → marginal</h3>
+          <label class="check"><input type="checkbox" data-paper="projections"> Projected feature profiles</label>
+          <label class="check"><input type="checkbox" data-paper="projection_band"> Profile uncertainty, where available</label>
+          <label class="check"><input type="checkbox" data-paper="extents"> Projected feature extents</label>
+          <label class="check"><input type="checkbox" data-paper="metrics"> Overlap J &amp; capture C</label>
+          <label class="check"><input type="checkbox" data-paper="metric_intervals"> J and C intervals</label>
+        </div>
+      </div>
+      <details class="paper-options"><summary>Independent 1D families &amp; labels</summary><p class="help">Choose families separately for each marginal. Enter an optional plot label, including LaTeX-style notation in $…$.</p><div class="paper-grid" id="paperFamilies"></div></details>
+      <details class="paper-options"><summary>Projected profiles &amp; matched pairs</summary>
+        <h3>Profiles to draw</h3><p class="help">Each curve uses the feature’s valid draws across configurations. Choosing a configuration below changes its extent and statistics, not its curve. A shoulder’s front-position guide has a visual amplitude; J and C refer to its measured region.</p><div id="paperProfiles"></div>
+        <h3>Pairs for extents and statistics</h3><p class="help">J measures overlap in log mass. C is the fraction of projected feature weight inside the 1D interval. Values are posterior medians for draws with both measurements. Only saved comparisons for pinned features and selected 1D families are listed.</p>
+        <label class="paper-pair-mode">Pair selection<select id="paperPairMode"><option value="primary">Saved primary matches</option><option value="custom">Choose matches individually</option></select></label>
+        <div class="paper-grid" id="paperPairs"></div>
+      </details>
+      <details class="paper-options"><summary>Mass limits &amp; label positions</summary>
+        <form id="paperRangeForm"><h3>Visible mass ranges · M☉</h3><p class="help">Leave both ends blank for the full grid. Cropping affects the display only.</p><div class="paper-grid" id="paperRanges"></div><button class="button small" type="submit">Apply mass ranges</button></form>
+        <form id="paperOffsetForm"><h3>Paper label offsets</h3><p class="help">Measured in screen points from the anchor; positive values move right or up. These offsets are independent of the 3D surface labels.</p>
+          <label>Label<select id="paperOffsetTarget"></select></label>
+          <div class="form-grid"><label>Right (pt)<input id="paperDx" type="number" min="-500" max="500" step="any" placeholder="Automatic"></label><label>Up (pt)<input id="paperDy" type="number" min="-500" max="500" step="any" placeholder="Automatic"></label></div>
+          <div class="button-group"><button class="button small" type="submit">Apply offset</button><button id="resetPaperOffset" type="button" class="text-button">Reset to automatic</button></div>
+        </form>
+      </details>
+    </fieldset>
+    <div class="export-bar"><div><strong>Render paper figure</strong><span class="help">PDF with vector text and overlays; PNG for slides and quick review.</span></div><label class="inline-label">Width<select data-view="width"><option value="640">640 px</option><option value="1280">1280 px</option><option value="1600">1600 px</option><option value="1920">1920 px</option><option value="2560">2560 px</option><option value="3840">3840 px</option></select></label><button id="previewPaper" class="button" disabled>Update paper preview</button><button id="exportPaper" class="button primary" disabled>Generate paper PNG &amp; PDF</button></div>
+    <div id="paperScene" class="paper-scene"><p id="paperEmpty">The paper preview appears here after rendering.</p><img id="paperPreviewImage" alt="Joint mass density with selected features and optional marginal panels" hidden><span id="paperStale" class="scene-badge" hidden>Settings changed · update paper preview</span></div>
+    <p class="help" id="paperRenderNotes" role="status"></p>
+  </section>
+  <section id="movieProduct" role="tabpanel" aria-labelledby="movieTab" hidden>
+    <div id="movieUnavailable" class="callout">Add the matching posterior-density file, or open a viewer bundle containing draws, to enable movies.</div>
+    <div class="movie-layout"><div class="movie-preview"><video id="moviePlayer" controls muted loop playsinline hidden></video><div id="emptyMovie"><span class="eyebrow">MEDIAN → REALIZATIONS → MEDIAN</span><h2>A landscape in motion</h2><p>Use the current camera and pinned features.<br>Preview a short sequence before rendering.</p></div></div>
+    <div class="movie-options">
+      <h2>Sequence</h2><div class="form-grid triple"><label>Opening (s)<input data-movie="intro" type="number" min="0" max="120" step=".5"></label><label>Draws (s)<input data-movie="oscillation" type="number" min=".5" max="600" step=".5"></label><label>Closing (s)<input data-movie="outro" type="number" min="0" max="120" step=".5"></label></div>
+      <div class="form-grid"><label>Number of draws<input data-movie="draws" type="number" min="1" max="2000"></label><label>Playback speed<select data-movie="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select></label></div>
+      <label>Smoothness <output id="smoothnessValue">1.00</output><input data-movie="smoothness" type="range" min="0" max="1" step=".05"></label><p class="help">Zero shows actual draws only. Higher values add visual transitions between draws.</p>
+      <label>Interpolation<select data-movie="interpolation"><option value="cosine">Gentle starts and stops</option><option value="linear">Linear</option></select></label>
+      <div class="form-grid"><label>Resolution<select data-movie="width"><option value="1280">720p</option><option value="1920">1080p</option><option value="2560">1440p</option><option value="3840">4K</option></select></label><label>Frame rate<select data-movie="fps"><option>24</option><option>25</option><option>30</option><option>60</option></select></label></div>
+      <label class="check"><input type="checkbox" data-movie="status"> Show median / draw / transition status</label><label class="check"><input type="checkbox" data-movie="information"> Show recovery probabilities and draw status</label>
+      <details><summary>Advanced movie settings</summary><div class="panel-body">
+        <div class="form-grid"><label>Random seed<input type="number" data-movie="seed" min="0"></label><label>Quality (CRF)<input type="number" data-movie="quality" min="0" max="40"></label></div>
+        <label>Encoding<select data-movie="preset"><option value="fast">Fast</option><option value="medium">Balanced</option><option value="slow">Smaller file</option><option value="ultrafast">Fastest</option></select></label>
+        <label>Original draw indices <span class="subtle">optional</span><input id="drawIndices" placeholder="e.g. 4, 19, 7, 102"></label>
+        <label>Fixed density ceiling <span class="subtle">optional</span><input type="number" id="densityCeiling" min="0" step="any" placeholder="Automatic across selected draws"></label>
+        <label>Additional web movie<select id="extraWeb"><option value="">None</option><option value="640">640 px</option><option value="1280">1280 px</option><option value="1920">1920 px</option></select></label>
+      </div></details>
+      <div class="button-group"><button id="previewMovie" class="button" disabled>Preview · 3 draws / 5 s</button><button id="renderMovie" class="button primary" disabled>Render MP4</button></div>
+    </div></div>
+    <p class="help movie-note">Probabilities, positions and strengths in labels are full-posterior summaries and stay fixed while markers move. Position and strength summaries condition on available geometry and valid measurements. Feature recovery changes at actual draws; interpolated frames are visual transitions. Posterior uncertainty regions appear in the median sections.</p>
+  </section>
+  <section id="jobPanel" class="job-panel" hidden aria-live="polite"><div class="row-between"><strong id="jobTitle">Rendering</strong><button id="cancelJob" class="text-button">Cancel</button></div><progress id="jobProgress" value="0" max="100"></progress><span id="jobMessage" class="help"></span></section>
+  <div id="downloads" class="downloads" aria-live="polite"></div>
+  <details id="cataloguePanel" class="catalogue-panel" open>
+    <summary><span>Feature catalogue</span><span id="catalogueCount" class="subtle">No dataset</span></summary>
+    <div class="catalogue-controls"><label class="check"><input id="tableAll" type="checkbox" checked> All features</label><label class="check"><input id="tableProb" type="checkbox"> P<sub>loc</sub> / P<sub>reg</sub></label><label class="check"><input id="tableIntervals" type="checkbox"> Location intervals</label><label class="check"><input id="table1D" type="checkbox"> 1D manifestations</label><button id="exportTable" class="button small" disabled>Export CSV & LaTeX</button></div>
+    <div class="table-scroll"><table id="catalogueTable"><thead></thead><tbody><tr><td>Load a dataset to inspect its feature catalogue.</td></tr></tbody></table></div>
+    <p class="help">Locations: central 90% intervals where available. Strengths: central 68.3% intervals conditional on valid measurements. Compare strengths within the same morphology class.</p>
+  </details>
+  <div class="bundle-bar"><div><strong>Take this project with you</strong><span class="help">Save full-posterior results, views and an optional draw pool in one ZIP.</span></div><button id="exportBundle" class="button" disabled>Export viewer bundle</button></div>
+  <p class="help privacy-note">Uploads, saved views and exports are temporary. Download what you want to keep. Ending the session deletes its files and cancels renders; closing requests cleanup, with automatic deletion after two minutes without contact. Reference catalogues remain available.</p>
+  <footer>Posterior Landscape Viewer <span>Temporary session · original grid · full-posterior summaries</span><button id="showDefinitions" class="text-button">Definitions</button></footer>
+</main>
+</div>
+<dialog id="featureDialog"><form method="dialog"><button class="dialog-close" aria-label="Close feature details">×</button></form><div id="featureDetails"></div></dialog>
+<dialog id="parameterDialog"><form method="dialog"><button class="dialog-close" aria-label="Close parameter details">×</button></form><div id="parameterDetails"></div></dialog>
+<dialog id="saveDialog"><form id="saveForm"><h2>Save this view</h2><p class="help">Keep its feature selection, labels and camera within this session. Export a viewer bundle to keep it after leaving.</p><label>Version name<input id="versionName" maxlength="100" required placeholder="e.g. Peaks and valleys"></label><div class="button-group"><button class="button" type="button" data-close="saveDialog">Cancel</button><button class="button primary">Save version</button></div></form></dialog>
+<dialog id="bundleDialog"><form id="bundleForm"><h2>Export a viewer bundle</h2><p class="help">All posterior feature summaries are preserved. Only the animation pool is reduced.</p><label class="check"><input id="bundleInclude" type="checkbox" checked> Include posterior draws for movies</label><label>Draws in the pool<input id="bundleDraws" type="number" value="20" min="1" max="2000"></label><div class="button-group"><button class="button" type="button" data-close="bundleDialog">Cancel</button><button class="button primary">Build ZIP</button></div></form></dialog>
+<dialog id="definitionsDialog"><form method="dialog"><button class="dialog-close" aria-label="Close definitions">×</button></form><h2>What the viewer shows</h2><div id="definitionsBody"></div></dialog>
+</body></html>
