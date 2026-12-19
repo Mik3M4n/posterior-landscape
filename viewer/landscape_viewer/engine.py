@@ -468,7 +468,7 @@ def load_catalogue():
                     feature["status"] = "composite of " + as_text(group.attrs.get("arms", ""))
 
                 elif kind == "shoulder":
-                    if feature_package_version not in ("0.8.6", "0.8.8", "0.9.0"):
+                    if feature_package_version not in ("0.8.6", "0.8.8", "0.9.0", "1.0.0"):
                         raise ValueError("Verify the front-location recipe for this package version.")
                     curves = np.asarray(group["curves_geometry"], dtype=float)
                     valid = (present & np.asarray(group["curve_available"], dtype=bool)

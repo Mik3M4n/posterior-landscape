@@ -1,5 +1,32 @@
 # LVK compatibility and release gate
 
+## 1.0.0
+
+Without `[catalogue]`, or with `enabled = false`, the original scientific
+reports follow the 0.9.0 workflow. With the option enabled, `run` adds a
+separate `catalogue/` directory. Its CSV identifiers belong to that analysis
+alone. The original `features.csv`, HDF5 schema 2.1, viewer and 1D analysis
+keep their previous meanings. A class-specific `legacy` rule changes one
+selection or detector only. To reproduce a historical analysis use its
+original INI and the corresponding compatibility policies below.
+
+### Nodal NPZ input with a change of measure
+
+In the historical workflow, a float64 nodal NPZ slice can be an in-memory
+view. Normalizing the median tiles changes the resident draws. If the
+feature measure differs from the input measure, a subsequent call can
+apply the density Jacobian twice. This can move extrema and bias posterior
+measurements. The on-disk input is unchanged. For a new calculation use
+HDF5 or supply NPZ densities in the feature measure. Recheck old results
+made with a nodal NPZ and a change of measure, even if the median looks
+reasonable. Finite cells and HDF5 are unaffected by this aliasing.
+
+The original report path preserves the historical convention and warns
+about that combination. The v1 catalogue copies the tiles and converts
+once. `tests/test_catalogue.py` compares the new results for identical HDF5
+and NPZ inputs in different measures. The historical regression remains
+frozen to the [verified 0.8.6 outputs](tests/data/README.md).
+
 ## 0.8.8 connection and ridge-region compatibility
 
 The 0.8.8 defaults intentionally correct two scientific behaviors:

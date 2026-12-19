@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.0.0 — 2026-12-19
+
+### Candidate catalogue
+
+- Add `posterior-landscape catalogue`, the opt-in `[catalogue]` section
+  for `run`, and `reselect` for saved point and shoulder inventories.
+  See [settings](docs/catalogue.md), [GW](settings.gw.v1.ini) and
+  [PixelPop](settings.pixelpop.v1.ini) examples.
+- Archive the reference and individual draws at each smoothing width,
+  including excluded extrema, front sections, peak associations, alternative
+  global-peak windows, branch endpoints, original pairs and selection reasons.
+  Keep source row numbers, ambiguity flags and missing matches.
+- Separate discovery from selection. Add `peak_rule`, `pit_rule`, `shoulder_rule`,
+  `ridge_rule`, `valley_rule`, `plateau_rule` and corresponding `*_min` cuts.
+  Default point cuts are 0.05 in relative prominence and depth. Set
+  `minimum_scales` for recurrence and `require_recurrence` for draw extrema.
+- Measure the global peak at its first qualifying merger. Preserve the native
+  prominence and original measurement alongside the revised region.
+- Add local shoulder sections, interpolated profiles, a front position,
+  bounded contrast and endpoint flags. `strength_mass` controls the measurement
+  support. `separate_associated` excludes partly and fully peak-associated
+  fronts from independent matching by default.
+- Allow peaks and shoulders to exchange morphology with `mixed`. Apply
+  `distance_fraction` before one-to-one assignment, maximize the number of
+  admissible pairs and minimize total distance. Report morphology-specific
+  recovery and clean conditional measurements, including
+  [external-parameter associations](docs/catalogue-associations.md).
+- Preserve the original pairing of saddle arms and the coherent endpoint
+  constraints in the separate connection tables. `connections` controls
+  their extraction. Record detections at every width, with full reference
+  measurements and geometry for assigned draw pairs at the first width.
+
+### Compatibility
+
+- Leave the default 2D reports, independent 1D analysis, viewer, and HDF5
+  schema unchanged. Accept completed 1.0 runs for compatibility checks.
+  The viewer continues to open the original reports.
+- Protect the new analysis from in-place conversion of nodal NPZ draws.
+  Warn when reproducing historical cross-measure NPZ results. See
+  [compatibility](COMPATIBILITY.md) for the scope of this issue.
+- Restore two missing nodal regression fixtures from the verified 0.8.6
+  source. Their [provenance](tests/data/README.md) includes the source digest.
+
 ## 0.9.0 — GW population mass-plane viewer — 2026-11-23
 
 - Bundle the optional [local viewer](viewer/README.md) (viewer v2.2.1) for

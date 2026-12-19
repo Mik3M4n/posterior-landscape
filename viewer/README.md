@@ -4,6 +4,8 @@ Explore a reconstructed gravitational-wave population in the plane of primary an
 
 ![Median population density on the binary component-mass plane, with labelled peaks, valley trajectories and a high-mass shoulder.](images/mass-plane-surface.png)
 
+The viewer reads the original reports from `run`. To inspect the separate 1.0 candidate tables see the [catalogue guide](../docs/catalogue.md).
+
 ## Run locally
 
 Install **Python 3.12** and download or clone this repository. Open a terminal in the **repository root**. The first `cd viewer` matters: the repository's top-level `run.py` starts the analysis; **`viewer/run.py` starts the viewer**. You don't need Jupyter or an installation of the analysis package to open existing results.

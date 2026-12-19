@@ -110,6 +110,7 @@ class EnsembleSummary:
     maximum_conversion_normalization_error: float = 0.0
     reference_post_normalization_error: float = 0.0
     tail_event_convention: str = "ordered_marginal"
+    reference_normalization: float = 1.0
 
 
 def _marginal_percentile(
@@ -209,6 +210,7 @@ def compute_ensemble_summary(
     tail_probability: float = 0.999,
     ordered_tails: bool = True,
     tile_size: int = 32,
+    legacy_nodal_views: bool = False,
 ) -> EnsembleSummary:
     """Compute normalized marginal quantiles and the pointwise median field."""
 
@@ -373,19 +375,22 @@ def compute_ensemble_summary(
         i1 = min(i0 + tile_size, grid.shape[0])
         for j0 in range(0, grid.shape[1], tile_size):
             j1 = min(j0 + tile_size, grid.shape[1])
+            # The original run path normalized nodal NPZ views in place.
+            # Only that explicit compatibility path may modify the in-memory
+            # draws. The catalogue needs their original input measure.
             tile = np.asarray(store.draws[:, i0:i1, j0:j1], dtype=float)
-            if grid.grid_location == "cell_centres":
-                # NPZ arrays expose views, unlike HDF5 slices. Keep the finite-
-                # volume input immutable through subsequent draw-level analysis.
+            if not legacy_nodal_views or grid.grid_location == "cell_centres":
                 tile = tile.copy()
             tile /= normalization[:, None, None]
             tile *= feature_factor[None, i0:i1, j0:j1]
             tile /= feature_normalization[:, None, None]
             reference[i0:i1, j0:j1] = weighted_quantile(tile, 0.5, store.weights)
     reference = np.where(grid.mask, reference, 0.0)
-    reference /= grid.integrate(reference)
+    reference_normalization = grid.integrate(reference)
+    reference /= reference_normalization
     return EnsembleSummary(
         reference_density=reference,
+        reference_normalization=reference_normalization,
         normalization=normalization,
         feature_normalization=feature_normalization,
         marginal1_quantiles=marginal1_quantiles,

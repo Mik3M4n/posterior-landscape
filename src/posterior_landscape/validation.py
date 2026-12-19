@@ -2,12 +2,26 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 import numpy as np
 
 from .config import Settings
-from .io import input_to_feature_factor, open_density_store, validate_store
+from .io import Grid, input_to_feature_factor, open_density_store, validate_store
+
+
+def validate_catalogue_input(settings: Settings, grid: Grid) -> None:
+    options = settings.catalogue
+    if (
+        options.enabled
+        and settings.analysis.detect_shoulders
+        and options.shoulder_rule != "legacy"
+    ):
+        if min(grid.shape) < 4 or min(grid.m1[0], grid.m2[0]) <= 0:
+            raise ValueError(
+                "Local shoulders require at least four positive coordinates per axis."
+            )
 
 
 def validate_configuration(settings: Settings, *, all_draws: bool = False) -> dict[str, Any]:
@@ -31,6 +45,7 @@ def validate_configuration(settings: Settings, *, all_draws: bool = False) -> di
             feature_measure=settings.analysis.feature_measure,
             input_settings=settings.input,
         )
+        validate_catalogue_input(settings, grid)
         if settings.analysis.ordered_tails and not grid.ordered_domain:
             raise ValueError(
                 "analysis.ordered_tails=true requires coordinate2 <= coordinate1 "
@@ -119,6 +134,15 @@ def validate_configuration(settings: Settings, *, all_draws: bool = False) -> di
                 "analysis.detect_shoulders=true requires positive coordinates."
             )
         warnings: list[str] = []
+        if (
+            grid.grid_location == "nodes"
+            and isinstance(store.draws, np.ndarray)
+            and grid.feature_measure != grid.input_density_measure
+        ):
+            warnings.append(
+                "The legacy run can convert nodal NPZ draws twice when changing measures. "
+                "Use HDF5, supply NPZ in feature measure or use the v1 catalogue command."
+            )
         if settings.input.domain == "legacy":
             warnings.append(
                 "input.domain=legacy preserves the v0.7 mask-or-ordered convention; "
@@ -172,6 +196,7 @@ def validate_configuration(settings: Settings, *, all_draws: bool = False) -> di
                 ),
             },
             "one_dimensional_enabled": settings.one_dimensional.enabled,
+            **({"catalogue": asdict(settings.catalogue)} if settings.catalogue.enabled else {}),
             "shoulders_enabled": settings.analysis.detect_shoulders,
             "ordered_tails_enabled": settings.analysis.ordered_tails,
             "output_profile": settings.output.profile,

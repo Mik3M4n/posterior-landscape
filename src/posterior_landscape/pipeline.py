@@ -3313,6 +3313,7 @@ def _completed_topology_compatibility(
         ("0", "7"),
         ("0", "8"),
         ("0", "9"),
+        ("1", "0"),
     }
     if _release_series(manifest.get("package_version", "")) not in compatible_releases:
         return False, "", "the completed run is not topology-compatible"
@@ -4002,9 +4003,18 @@ def _run_two_dimensional(settings: Settings) -> Path:
                         grid.geometry,
                     )
         logger.info("Computing normalized posterior median and marginal intervals.")
+        if (grid.grid_location == "nodes"
+                and isinstance(store.draws, np.ndarray)
+                and grid.feature_measure != grid.input_density_measure):
+            logger.warning(
+                "Legacy nodal NPZ analysis can apply the change of density measure "
+                "twice to individual draws. Use HDF5 or supply NPZ densities in the "
+                "feature measure. The separate v1 catalogue converts exactly once."
+            )
         summary = compute_ensemble_summary(
             store,
             grid,
+            legacy_nodal_views=True,
             credible_mass=settings.analysis.credible_mass,
             tail_probability=settings.one_dimensional.upper_tail_percentile,
             ordered_tails=settings.analysis.ordered_tails,
@@ -4881,6 +4891,7 @@ def _materialize_essential_view(
 def run(settings: Settings) -> Path:
     """Run the selected 1D, 2D, or combined workflow with one command."""
 
+    original_settings = settings
     requested_directory = settings.output.directory
     requested_profile = settings.output.profile
     if requested_profile == "full":
@@ -4927,4 +4938,8 @@ def run(settings: Settings) -> Path:
             settings.input.coordinate1_name,
             settings.input.coordinate2_name,
         )
+    if original_settings.catalogue.enabled:
+        from .catalogue import run_catalogue
+
+        run_catalogue(original_settings)
     return requested_directory

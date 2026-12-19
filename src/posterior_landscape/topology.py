@@ -2762,6 +2762,32 @@ def _shoulders(
     the corresponding linear-mass density is still decreasing.
     """
 
+    runs = _legacy_shoulder_runs(
+        field, grid, support_threshold,
+        alpha_threshold=alpha_threshold,
+        curve_points=curve_points,
+        curve_smoothing_cells=curve_smoothing_cells,
+    )
+    return sorted(
+        (front for front, *_ in runs),
+        key=lambda item: float(np.nanmedian(item.topology_geometry[:, 0])),
+    )
+
+
+_ShoulderRun = tuple[ShoulderFeature, int, list[dict], list[dict], int, np.ndarray]
+
+
+def _legacy_shoulder_runs(
+    field: np.ndarray,
+    grid: Grid,
+    support_threshold: float,
+    *,
+    alpha_threshold: float,
+    curve_points: int,
+    curve_smoothing_cells: float,
+) -> Iterable[_ShoulderRun]:
+    """Recover the original fronts with their per-section measurements."""
+
     if not np.isfinite(alpha_threshold):
         raise ValueError("shoulder_alpha_threshold must be finite.")
     supported = grid.mask & np.isfinite(field) & (field >= support_threshold)
@@ -2823,14 +2849,34 @@ def _shoulders(
     if not candidates:
         return []
 
+    return _shoulder_fronts(
+        field, grid, t_grid, r_grid, t_values, r_values, supported, candidates,
+        alpha_threshold, curve_points, curve_smoothing_cells,
+    )
+
+
+def _shoulder_fronts(
+    field: np.ndarray,
+    grid: Grid,
+    t_grid: np.ndarray,
+    r_grid: np.ndarray,
+    t_values: np.ndarray,
+    r_values: np.ndarray,
+    supported: np.ndarray,
+    candidates: list[dict],
+    alpha_threshold: float,
+    curve_points: int,
+    curve_smoothing_cells: float,
+) -> Iterable[_ShoulderRun]:
+    """Construct fronts and transition regions from either set of landmarks."""
+
     t_spacing = float(np.median(np.diff(t_values)))
     r_spacing = float(np.median(np.diff(r_values)))
     tracks = _track_shoulder_candidates(
         candidates, link_distance=max(5.0 * t_spacing, 2.5 * r_spacing)
     )
-    minimum_slices = max(4, int(math.ceil(0.06 * number_r)))
-    result: list[ShoulderFeature] = []
-    for track in tracks:
+    minimum_slices = max(4, int(math.ceil(0.06 * len(r_values))))
+    for track_index, track in enumerate(tracks):
         located = _longest_candidate_run(track, bounded_only=False)
         if len(located) < minimum_slices:
             continue
@@ -2955,23 +3001,14 @@ def _shoulders(
                     feature.projection_m1,
                     feature.projection_m2,
                 ) = measurements
-        result.append(feature)
-
-    result.sort(
-        key=lambda item: float(np.nanmedian(item.topology_geometry[:, 0]))
-    )
-    return result
+        yield feature, track_index, located, bounded, minimum_slices, r_values
 
 
-def _persistent_shoulders(
+def _shoulder_groups(
     feature_sets: list[list[ShoulderFeature]], grid: Grid
-) -> list[ShoulderFeature]:
-    """Retain shoulder fronts recovered at multiple requested scales."""
+) -> Iterable[tuple[ShoulderFeature, dict[int, ShoulderFeature]]]:
+    """Yield the medoid and all scale members, including singletons."""
 
-    if not feature_sets:
-        return []
-    total = len(feature_sets)
-    minimum_count = 1 if total == 1 else 2
     domain_length = float(
         np.hypot(
             grid.geometry1[-1] - grid.geometry1[0],
@@ -3016,11 +3053,7 @@ def _persistent_shoulders(
             if feature_index not in used_features:
                 clusters.append([(scale_index, feature)])
 
-    result: list[ShoulderFeature] = []
     for cluster in clusters:
-        scale_count = len({scale_index for scale_index, _ in cluster})
-        if scale_count < minimum_count:
-            continue
         positions = np.asarray(
             [feature.topology_geometry.reshape(-1) for _, feature in cluster]
         )
@@ -3028,6 +3061,21 @@ def _persistent_shoulders(
             positions[:, None, :] - positions[None, :, :], axis=2
         )
         representative = cluster[int(np.argmin(np.sum(pairwise, axis=1)))][1]
+        yield representative, dict(cluster)
+
+
+def _persistent_shoulders(
+    feature_sets: list[list[ShoulderFeature]], grid: Grid
+) -> list[ShoulderFeature]:
+    """Retain shoulder fronts recovered at multiple requested scales."""
+
+    total = len(feature_sets)
+    minimum_count = 1 if total == 1 else 2
+    result: list[ShoulderFeature] = []
+    for representative, members in _shoulder_groups(feature_sets, grid):
+        scale_count = len(members)
+        if scale_count < minimum_count:
+            continue
         representative.scale_count = scale_count
         representative.scale_total = total
         result.append(representative)
@@ -3099,34 +3147,32 @@ def _plateaus(
     return result
 
 
-def analyze_field(
+@dataclass(frozen=True)
+class PreparedField:
+    """The smoothed surface and its two trees, shared by all cuts at one scale."""
+
+    field: np.ndarray
+    join_tree: _TreeResult
+    split_tree: _TreeResult
+    threshold_diagnostics: PersistenceThresholdDiagnostics
+    support_threshold: float
+    scale: float
+    support_mass: float
+
+
+def prepare_field(
     density: np.ndarray,
     grid: Grid,
     *,
     scale: float = 0.0,
-    persistence_threshold: str | float = "auto",
-    persistence_gap_min_log: float = 1.0,
-    hessian_refinement: bool = True,
-    detect_plateaus: bool = True,
-    curve_points: int = 160,
     support_mass: float = 0.995,
-    curve_smoothing_cells: float = 2.0,
-    shoulder_alpha_threshold: float = 2.0,
-    shoulder_scales: tuple[float, ...] | None = None,
-    detect_shoulders: bool = True,
-    ridge_region_policy: str = "mask_supported",
-) -> FieldAnalysis:
-    """Extract a simplified topological catalogue from one density field."""
+    persistence_gap_min_log: float = 1.0,
+    persistence_threshold: str | float = "auto",
+) -> PreparedField:
+    """Compute one pair of merge trees before applying any persistence cut."""
 
     if not 0.0 < support_mass < 1.0:
         raise ValueError("support_mass must lie strictly between zero and one.")
-    if not np.isfinite(curve_smoothing_cells) or curve_smoothing_cells < 0.0:
-        raise ValueError("curve_smoothing_cells must be finite and nonnegative.")
-    if not np.isfinite(shoulder_alpha_threshold):
-        raise ValueError("shoulder_alpha_threshold must be finite.")
-    if ridge_region_policy not in {"mask_supported", "legacy_two_sided"}:
-        raise ValueError("ridge_region_policy must be mask_supported or legacy_two_sided.")
-
     field = smooth_density(np.asarray(density, dtype=float), grid, scale)
     join_tree = _build_tree(field, grid, descending=True)
     support_threshold = _hpd_threshold_from_descending_order(
@@ -3144,6 +3190,172 @@ def analyze_field(
         persistence_gap_min_log=persistence_gap_min_log,
         persistence_threshold=persistence_threshold,
     )
+    return PreparedField(
+        field, join_tree, split_tree, threshold_diagnostics, support_threshold,
+        scale, support_mass,
+    )
+
+
+def _trace_branch(
+    prepared: PreparedField,
+    grid: Grid,
+    *,
+    kind: str,
+    saddle_flat: int,
+    branch_information: dict,
+    event_persistence: float,
+    derivatives: tuple[np.ndarray, ...] | None,
+    boundary: np.ndarray,
+    curve_points: int,
+    curve_smoothing_cells: float,
+    ridge_region_policy: str,
+    region_support: DomainSupport | None,
+) -> BranchFeature:
+    """Trace and measure one original tree arm, keeping its anchors fixed."""
+
+    field = prepared.field
+    support_threshold = prepared.support_threshold
+    tree = prepared.join_tree if kind == "ridge" else prepared.split_tree
+    extremum_flat = int(branch_information["extremum"])
+    saddle_index = _index(saddle_flat, grid.shape)
+    traced = [saddle_flat] + _trace(
+        tree.flow,
+        int(branch_information["seed"]),
+        extremum_flat,
+        field.size,
+    )
+    indices = np.asarray([_index(item, grid.shape) for item in traced])
+    geometry_points = np.column_stack(
+        [grid.geometry1[indices[:, 0]], grid.geometry2[indices[:, 1]]]
+    )
+    geometry_points = _resample_curve(geometry_points, curve_points)
+    if derivatives is not None:
+        geometry_points = _refine_curve(
+            geometry_points, kind, derivatives, grid
+        )
+    topology_points = _smooth_curve(
+        geometry_points, grid, curve_smoothing_cells
+    )
+    full_length = float(
+        np.sum(np.linalg.norm(np.diff(topology_points, axis=0), axis=1))
+    )
+    if kind == "valley":
+        (
+            visible_points,
+            retained_fraction,
+            low_density_truncated,
+            curve_available,
+        ) = _truncate_valley_to_support(
+            topology_points,
+            field,
+            support_threshold,
+            grid,
+            curve_points,
+        )
+    else:
+        visible_points = topology_points
+        retained_fraction = 1.0
+        low_density_truncated = False
+        curve_available = True
+    length = float(
+        np.sum(np.linalg.norm(np.diff(visible_points, axis=0), axis=1))
+    )
+    extremum_index = _index(extremum_flat, grid.shape)
+    boundary_types = {
+        _boundary_type(saddle_index, grid, boundary),
+        _boundary_type(extremum_index, grid, boundary),
+    }
+    touches_outer = any("outer" in item for item in boundary_types)
+    touches_mask = any("mask" in item for item in boundary_types)
+    if touches_outer and touches_mask:
+        branch_boundary_type = "outer+mask"
+    elif touches_outer:
+        branch_boundary_type = "outer"
+    elif touches_mask:
+        branch_boundary_type = "mask"
+    else:
+        branch_boundary_type = "none"
+    branch = BranchFeature(
+        kind=kind,
+        saddle_index=saddle_index,
+        extremum_index=extremum_index,
+        points_geometry=visible_points,
+        points_mass=_geometry_to_mass(visible_points, grid),
+        prominence=float(branch_information["prominence"]),
+        event_persistence=event_persistence,
+        length=length,
+        boundary=bool(
+            boundary[saddle_index] or boundary[extremum_index]
+        ),
+        topology_points_geometry=topology_points,
+        full_length=full_length,
+        retained_fraction=retained_fraction,
+        low_density_truncated=low_density_truncated,
+        curve_available=curve_available,
+        boundary_type=branch_boundary_type,
+        saddle_boundary_type=_boundary_type(
+            saddle_index, grid, boundary
+        ),
+        extremum_boundary_type=_boundary_type(
+            extremum_index, grid, boundary
+        ),
+    )
+    _branch_feature_geometry(
+        branch, field, grid, ridge_region_policy=ridge_region_policy,
+        _support=region_support,
+    )
+    return branch
+
+
+def analyze_field(
+    density: np.ndarray,
+    grid: Grid,
+    *,
+    scale: float = 0.0,
+    persistence_threshold: str | float = "auto",
+    persistence_gap_min_log: float = 1.0,
+    hessian_refinement: bool = True,
+    detect_plateaus: bool = True,
+    curve_points: int = 160,
+    support_mass: float = 0.995,
+    curve_smoothing_cells: float = 2.0,
+    shoulder_alpha_threshold: float = 2.0,
+    shoulder_scales: tuple[float, ...] | None = None,
+    detect_shoulders: bool = True,
+    ridge_region_policy: str = "mask_supported",
+    prepared: PreparedField | None = None,
+) -> FieldAnalysis:
+    """Extract a simplified topological catalogue from one density field.
+
+    A supplied preparation must come from the same density, grid and scale.
+    Its stored persistence threshold and support level are authoritative.
+    """
+
+    if not 0.0 < support_mass < 1.0:
+        raise ValueError("support_mass must lie strictly between zero and one.")
+    if not np.isfinite(curve_smoothing_cells) or curve_smoothing_cells < 0.0:
+        raise ValueError("curve_smoothing_cells must be finite and nonnegative.")
+    if not np.isfinite(shoulder_alpha_threshold):
+        raise ValueError("shoulder_alpha_threshold must be finite.")
+    if ridge_region_policy not in {"mask_supported", "legacy_two_sided"}:
+        raise ValueError("ridge_region_policy must be mask_supported or legacy_two_sided.")
+
+    if prepared is None:
+        prepared = prepare_field(
+            density, grid, scale=scale, support_mass=support_mass,
+            persistence_gap_min_log=persistence_gap_min_log,
+            persistence_threshold=persistence_threshold,
+        )
+    elif (
+        prepared.field.shape != grid.shape
+        or prepared.scale != scale
+        or prepared.support_mass != support_mass
+    ):
+        raise ValueError("Prepared field must use the same grid, scale and support mass.")
+    field = prepared.field
+    join_tree, split_tree = prepared.join_tree, prepared.split_tree
+    support_threshold = prepared.support_threshold
+    threshold_diagnostics = prepared.threshold_diagnostics
     threshold = threshold_diagnostics.threshold
 
     peak_surviving = _surviving_extrema(join_tree, threshold)
@@ -3213,91 +3425,19 @@ def analyze_field(
                 extremum_flat = int(branch_information["extremum"])
                 if extremum_flat not in surviving:
                     continue
-                traced = [saddle_flat] + _trace(
-                    tree.flow,
-                    int(branch_information["seed"]),
-                    extremum_flat,
-                    field.size,
-                )
-                indices = np.asarray([_index(item, grid.shape) for item in traced])
-                geometry_points = np.column_stack(
-                    [grid.geometry1[indices[:, 0]], grid.geometry2[indices[:, 1]]]
-                )
-                geometry_points = _resample_curve(geometry_points, curve_points)
-                if derivatives is not None:
-                    geometry_points = _refine_curve(
-                        geometry_points, kind, derivatives, grid
-                    )
-                topology_points = _smooth_curve(
-                    geometry_points, grid, curve_smoothing_cells
-                )
-                full_length = float(
-                    np.sum(np.linalg.norm(np.diff(topology_points, axis=0), axis=1))
-                )
-                if kind == "valley":
-                    (
-                        visible_points,
-                        retained_fraction,
-                        low_density_truncated,
-                        curve_available,
-                    ) = _truncate_valley_to_support(
-                        topology_points,
-                        field,
-                        support_threshold,
-                        grid,
-                        curve_points,
-                    )
-                else:
-                    visible_points = topology_points
-                    retained_fraction = 1.0
-                    low_density_truncated = False
-                    curve_available = True
-                length = float(
-                    np.sum(np.linalg.norm(np.diff(visible_points, axis=0), axis=1))
-                )
-                extremum_index = _index(extremum_flat, grid.shape)
-                boundary_types = {
-                    _boundary_type(saddle_index, grid, boundary),
-                    _boundary_type(extremum_index, grid, boundary),
-                }
-                touches_outer = any("outer" in item for item in boundary_types)
-                touches_mask = any("mask" in item for item in boundary_types)
-                if touches_outer and touches_mask:
-                    branch_boundary_type = "outer+mask"
-                elif touches_outer:
-                    branch_boundary_type = "outer"
-                elif touches_mask:
-                    branch_boundary_type = "mask"
-                else:
-                    branch_boundary_type = "none"
-                branch = BranchFeature(
+                branch = _trace_branch(
+                    prepared,
+                    grid,
                     kind=kind,
-                    saddle_index=saddle_index,
-                    extremum_index=extremum_index,
-                    points_geometry=visible_points,
-                    points_mass=_geometry_to_mass(visible_points, grid),
-                    prominence=float(branch_information["prominence"]),
+                    saddle_flat=saddle_flat,
+                    branch_information=branch_information,
                     event_persistence=event_persistence,
-                    length=length,
-                    boundary=bool(
-                        boundary[saddle_index] or boundary[extremum_index]
-                    ),
-                    topology_points_geometry=topology_points,
-                    full_length=full_length,
-                    retained_fraction=retained_fraction,
-                    low_density_truncated=low_density_truncated,
-                    curve_available=curve_available,
-                    boundary_type=branch_boundary_type,
-                    saddle_boundary_type=_boundary_type(
-                        saddle_index, grid, boundary
-                    ),
-                    extremum_boundary_type=_boundary_type(
-                        extremum_index, grid, boundary
-                    ),
-                )
-                _branch_feature_geometry(
-                    branch, field, grid, ridge_region_policy=ridge_region_policy,
-                    _support=region_support,
+                    derivatives=derivatives,
+                    boundary=boundary,
+                    curve_points=curve_points,
+                    curve_smoothing_cells=curve_smoothing_cells,
+                    ridge_region_policy=ridge_region_policy,
+                    region_support=region_support,
                 )
                 endpoint = point_lookup.get((endpoint_kind, extremum_flat))
                 if endpoint is not None:

@@ -8,10 +8,10 @@
 **Morphological features and uncertainty in posterior density landscapes.**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Version 0.9.0](https://img.shields.io/badge/version-0.9.0-60dfce?style=flat-square&labelColor=111326)](CHANGELOG.md)
+[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-60dfce?style=flat-square&labelColor=111326)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f1b06c?style=flat-square&labelColor=111326)](LICENSE)
 
-[Quickstart](#quickstart) · **[GW mass-plane viewer](viewer/README.md)** · [Inputs](#inputs) · [Outputs](#outputs) · [Output reference](docs/outputs.md) · [Citation](#citation)
+[Quickstart](#quickstart) · [Candidate catalogue](docs/catalogue.md) · [Viewer](viewer/README.md) · [Inputs](#inputs) · [Outputs](#outputs) · [Output reference](docs/outputs.md) · [Citation](#citation)
 
 </div>
 
@@ -28,18 +28,11 @@ distributions. Independent marginal analysis, joint-to-marginal comparisons,
 ordered-tail summaries, and associations with an aligned external parameter are
 available as optional analyses.
 
-## New in 0.9.0: GW population mass-plane viewer
-
-Explore a reconstructed binary population in the plane of primary and secondary
-component masses. Rotate the median density surface, select peaks, valleys or
-shoulders, and inspect their uncertainties. Export a paper figure with marginal
-distributions, or add the original posterior draws to animate the mass plane.
-
-[![Median density on the binary component-mass plane, with four peaks, two valleys and a high-mass shoulder labelled.](viewer/images/mass-plane-surface.png)](viewer/README.md)
-
-**[Run the viewer locally](viewer/README.md#run-locally)** ·
-[Which files do I need?](viewer/README.md#open-a-run) ·
-[What do the contours mean?](viewer/SCIENCE.md)
+Version 1.0 adds an optional [multiscale catalogue](docs/catalogue.md).
+It keeps the detections at each width, including those excluded from the
+reference list. You can change the selection of peaks, pits and shoulders
+and repeat their matching without opening the input densities. Existing
+INIs continue to produce their original reports.
 
 ## What you get
 
@@ -69,6 +62,25 @@ posterior-landscape --version
 
 NumPy, SciPy, h5py, Matplotlib, and pandas are installed as dependencies. Optional
 Numba acceleration is available with `python -m pip install -e '.[speed]'`.
+
+### Select a multiscale catalogue
+
+Copy [settings.gw.v1.ini](settings.gw.v1.ini) for a nodal component-mass
+grid or [settings.pixelpop.v1.ini](settings.pixelpop.v1.ini) for the pilot's
+cell-centred grid. Set the input file and output directory. With the default
+GW paths, run
+
+```bash
+posterior-landscape validate settings.gw.v1.ini
+posterior-landscape catalogue settings.gw.v1.ini
+posterior-landscape reselect output/gw-v1/catalogue --output output/alternative --peak-min 0.10
+```
+
+Open `catalogue/reference.csv` for all candidate groups and `catalogue/summary.csv`
+for posterior counts and intervals. The `catalogue` command runs only this
+analysis. With the same settings, `run` computes the original reports as well.
+The [method and file guide](docs/catalogue.md) describes the two selections,
+their scope, and the [scientific note](docs/selection-and-matching.tex).
 
 ### Run the included example
 
@@ -196,7 +208,8 @@ custom plots or post-processing. Keep the original input: the result archive
 does not reproduce the complete density-draw file.
 
 For a gravitational-wave mass reconstruction, you can open `results.h5` directly
-in the [local mass-plane viewer](viewer/README.md#open-a-run).
+in the [local mass-plane viewer](viewer/README.md#open-a-run). The viewer uses
+the original report catalogue. It does not import the separate v1 CSV tables.
 
 ### Choose a report profile
 
@@ -359,7 +372,7 @@ matching and region policies, and file inventory. Compatible runs can resume;
 use a fresh output directory when changing scientific settings.
 `overwrite = true` deliberately replaces generated products.
 
-Version 0.8.8 defaults to `matching_policy = coherent` and
+The original workflow retains the 0.8.8 defaults of `matching_policy = coherent` and
 `ridge_region_policy = mask_supported`: connections preserve endpoint identities
 and ridge regions can close against the supported domain, including the ordered
 diagonal. Nodal placement alone does not restore pre-0.8.8 matching and region
@@ -373,7 +386,7 @@ behavior; use the explicit legacy policies for that comparison.
 
 Nonzero Gaussian smoothing scales are approximate on nonuniform grids; inspect
 the spacing warnings. The independent marginal finder has its own resampling
-convention. Automatic thresholds are calibrated separately at each scale;
+convention. In the original workflow automatic thresholds are calibrated separately at each scale;
 numerical thresholds apply a common cutoff. Their multiscale catalogues need
 not be nested.
 

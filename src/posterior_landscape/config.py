@@ -22,6 +22,8 @@ def save_settings(settings: "Settings", destination: str | Path) -> None:
     for name in ("matching_policy", "ridge_region_policy"):
         parser.set("analysis", name, str(getattr(settings.analysis, name)))
     parser.set("output", "directory", str(settings.output.directory.resolve()))
+    if settings.catalogue.enabled:
+        parser["catalogue"] = {key: str(value) for key, value in vars(settings.catalogue).items()}
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:
@@ -157,6 +159,80 @@ class PlotSettings:
 
 
 @dataclass(frozen=True)
+class CatalogueSettings:
+    """Independent 2D candidate inventory and selection, opt-in on existing runs."""
+
+    enabled: bool = False
+    peak_rule: str = "relative"
+    pit_rule: str = "relative"
+    shoulder_rule: str = "recurrence"
+    ridge_rule: str = "legacy"
+    valley_rule: str = "legacy"
+    plateau_rule: str = "legacy"
+    peak_min: float = 0.05
+    pit_min: float = 0.05
+    shoulder_min: float = 0.0
+    ridge_min: float = 0.0
+    valley_min: float = 0.0
+    plateau_min: float = 0.0
+    minimum_scales: int = 2
+    distance_fraction: float = 0.05
+    strength_mass: float = 0.999
+    require_recurrence: bool = True
+    separate_associated: bool = True
+    mixed: bool = True
+    connections: bool = True
+
+
+def validate_catalogue(options: CatalogueSettings, scales: tuple[float, ...]) -> None:
+    if not scales or any(not math.isfinite(s) or s < 0 for s in scales) or any(
+        b <= a for a, b in zip(scales, scales[1:])
+    ):
+        raise ValueError("The catalogue needs distinct, increasing nonnegative scales.")
+    if not 1 <= options.minimum_scales <= len(scales):
+        raise ValueError("catalogue.minimum_scales must be between 1 and len(scales).")
+    for option, value in vars(options).items():
+        if option.endswith("_rule"):
+            valid = ("legacy", "relative")
+            if option == "shoulder_rule":
+                valid += ("recurrence",)
+            if value not in valid:
+                raise ValueError(f"catalogue.{option} must be one of {valid}.")
+        if option.endswith("_min") and not 0 <= value <= 1:
+            raise ValueError(f"catalogue.{option} must lie in [0, 1].")
+    if not 0 < options.distance_fraction <= 1:
+        raise ValueError("catalogue.distance_fraction must lie in (0, 1].")
+    if not 0 < options.strength_mass <= 1:
+        raise ValueError("catalogue.strength_mass must lie in (0, 1].")
+
+
+def _catalogue_settings(parser: ConfigParser, scales: tuple[float, ...]) -> CatalogueSettings:
+    defaults = CatalogueSettings(minimum_scales=min(2, len(scales)))
+    if not parser.has_section("catalogue"):
+        return defaults
+    section = parser["catalogue"]
+    values = {}
+    for key in section:
+        if key in parser.defaults() and key not in vars(defaults):
+            continue
+        if key not in vars(defaults):
+            raise ValueError(f"Unknown catalogue option: {key}")
+        default = getattr(defaults, key)
+        if isinstance(default, bool):
+            values[key] = section.getboolean(key)
+        elif isinstance(default, int):
+            values[key] = section.getint(key)
+        elif isinstance(default, float):
+            values[key] = section.getfloat(key)
+        else:
+            values[key] = section[key].strip().lower()
+    options = CatalogueSettings(**{**vars(defaults), **values})
+    if options.enabled:
+        validate_catalogue(options, scales)
+    return options
+
+
+@dataclass(frozen=True)
 class Settings:
     source: Path
     input: InputSettings
@@ -166,6 +242,7 @@ class Settings:
     association: AssociationSettings
     output: OutputSettings
     plot: PlotSettings
+    catalogue: CatalogueSettings = CatalogueSettings()
 
 
 def load_settings(path: str | Path) -> Settings:
@@ -391,7 +468,17 @@ def load_settings(path: str | Path) -> Settings:
     if Path(full_subdirectory).name != full_subdirectory:
         raise ValueError("output.full_subdirectory must be one directory name.")
 
+    scales = _scales(parser.get("analysis", "scales", fallback="0.0, 0.025, 0.05"))
+    catalogue = _catalogue_settings(parser, scales)
+    if catalogue.enabled:
+        if run_mode == "1d":
+            raise ValueError("The candidate catalogue requires a 2D analysis.")
+        if detect_shoulders and catalogue.shoulder_rule != "legacy" and catalogue.strength_mass < support_mass:
+            raise ValueError("catalogue.strength_mass must be at least analysis.support_mass.")
+        if output_profile == "full" and full_subdirectory == "catalogue":
+            raise ValueError("The directory name catalogue is reserved for candidate results.")
     return Settings(
+        catalogue=catalogue,
         source=source,
         input=InputSettings(
             file=resolve(parser.get("input", "file")),
@@ -421,9 +508,7 @@ def load_settings(path: str | Path) -> Settings:
             log_base=_log_base(parser.get("analysis", "log_base", fallback="10")),
             feature_measure=feature_measure,
             credible_mass=credible_mass,
-            scales=_scales(
-                parser.get("analysis", "scales", fallback="0.0, 0.025, 0.05")
-            ),
+            scales=scales,
             persistence_threshold=threshold,
             persistence_gap_min_log=persistence_gap_min_log,
             hessian_refinement=_boolean(parser, "analysis", "hessian_refinement", True),

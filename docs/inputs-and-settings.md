@@ -2,10 +2,14 @@
 
 [README](../README.md) · [Output reference](outputs.md)
 
-This guide describes the public interface in version 0.8.8. The runnable
-[demo](../examples/demo.ini) and the three root-level example INIs provide
+This guide describes the public interface in version 1.0.0. The runnable
+[demo](../examples/demo.ini) and the root-level example INIs provide
 complete starting configurations. Dataset names, coordinate labels, and paths
 can be adapted to the application.
+
+For the optional `[catalogue]` settings and selection rules see
+[Multiscale catalogue](catalogue.md). The settings below govern the
+original reports. See also the [cross-measure NPZ caution](../COMPATIBILITY.md).
 
 ## Input arrays
 

@@ -1,0 +1,176 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm,top=23mm,bottom=23mm,headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx,courier,amsmath,amssymb,booktabs,microtype,graphicx,tikz}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{1.4pt}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{3pt}
+\setlength{\headsep}{11pt}
+\setlength{\footskip}{22pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\itshape Selection and matching of morphological features}
+\fancyhead[R]{\small\thepage}\renewcommand{\headrulewidth}{0.25pt}
+\fancypagestyle{first}{\fancyhf{}\fancyfoot[C]{\small 1}\renewcommand{\headrulewidth}{0pt}}
+\newcommand{\pl}{\texttt{posterior-landscape}}
+\newcommand{\Ms}{\,M_{\odot}}
+\newcommand{\med}{\operatorname{med}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\heading}[1]{\par\medskip\noindent\textbf{#1.}\quad\ignorespaces}
+\newcommand{\sect}[1]{\par\smallskip\begin{center}\textbf{\large #1}\end{center}\noindent\ignorespaces}
+\newcommand{\captext}[1]{\par\smallskip\noindent{\small #1\par}\smallskip}
+\definecolor{ink}{HTML}{1E456B}
+\definecolor{accent}{HTML}{AB481B}
+\begin{document}
+\thispagestyle{first}
+\begin{center}
+{\LARGE\bfseries Selection and matching of morphological features\\[3pt]
+in two-dimensional posterior densities\par}
+\vspace{7pt}
+{\normalsize\pl\ 1.0.0}
+\end{center}
+\begin{abstract}
+A concentration in the median of a density ensemble can appear as a peak in some realizations and as a change of slope in others. We describe a procedure for measuring the frequency of each morphology at a given reference location. The procedure separates the identification of candidates at fixed smoothing width from their selection across widths and their subsequent assignment in individual realizations. We define a local contrast for a change of slope and give an explicit prescription for the case in which the steeper side of the transition has no resolved endpoint.
+\end{abstract}
+\sect{I. Selection of extrema}
+Let $F_b$ be a density in realization $b$, normalized on a domain $\Omega$ with respect to a common measure $\dd\nu$. The weights $w_b$ sum to unity. Following Ref.~\cite{pl}, we construct the reference field
+\begin{equation}
+ F_{\rm ref}(\boldsymbol{x}) =
+ \frac{\med_{b,w}F_b(\boldsymbol{x})}
+ {\displaystyle\int_\Omega \med_{b,w}F_b(\boldsymbol{x}')\,\dd\nu'} .
+\end{equation}
+For each width $s$ we smooth the density in the analysis coordinates, divide by the similarly smoothed domain mask and renormalize on $\Omega$. We denote the result by $F_s$, referring either to the reference or to an individual draw. The feature measure and the coordinates used to define distances must be specified separately. For the component-mass examples, $F=\dd^2 P/(\dd\ln m_1\,\dd\ln m_2)$ and distances are Euclidean in the two logarithmic masses.
+
+\heading{Persistence and contrast}
+As the level of a superlevel set decreases, the component containing a local maximum $e$ joins one containing a higher maximum at a saddle $z_e$. For minima one follows sublevel sets in the opposite direction. Writing $F_e=F_s(e)$ and $F_z=F_s(z_e)$, the persistence $\Pi_e$ and the relative strengths of Ref.~\cite{pl} are
+\begin{equation}
+\begin{aligned}
+ \Pi_e=F_e-F_z,\qquad & A_P=1-F_z/F_e &&\text{(peak)},\\
+ \Pi_e=F_z-F_e,\qquad & A_D=1-F_e/F_z &&\text{(pit)} .
+\end{aligned}
+\end{equation}
+At fixed pairing, a uniform perturbation of size $\epsilon$ changes the difference of the two levels by at most $2\epsilon$~\cite{stability}. A threshold determined from the largest eligible gap in the ordered persistences can nevertheless change discontinuously when two gaps exchange order. A small change in one part of the density can then alter the selection elsewhere.
+
+We retain all nonessential extrema above the numerical resolution of the merge trees. For a reference range $R_s=\max F_s-\min F_s$ this floor is $\max[10^{-4}R_s,\epsilon_{\rm mach}\max(1,R_s)]$. For individual draws we fix it at the value obtained at the smallest reference width. We also retain any extrema required by a more permissive historical persistence cut. The latter enter only the corresponding historical selection.
+
+\heading{Recurrence}
+For each kind of extremum, we match the detections at each larger width to those at the smallest width by minimum total distance, then discard pairs farther apart than $\max(3h,0.08L)$. Here $L$ is the grid diagonal and $h$ the geometric mean of the median step along each axis. A reference extremum must occur at the first width and pass its contrast cut at $K$ widths. For a draw we additionally require that the first width pass the cut. We adopt $K=2$ for three widths and $A_P,A_D\geq0.05$ for their respective classes. An extremum seen only at a coarser scale remains in the inventory.
+
+The global extrema have no finite persistence partner and remain eligible irrespective of strength. We exclude pits at the intersection of the outer and mask boundaries. A global minimum on an outer edge can still be selected. A boundary minimum has no localized deficit measurement. Relative contrast alone also places no lower bound on the probability enclosed by a feature.
+
+\newpage
+\sect{II. Local measurement of a shoulder}
+On the ordered mass plane we consider the common rescaling of the two component masses at fixed mass ratio $q=m_2/m_1$. With masses expressed in a common unit, we use
+\begin{equation}
+ t=\tfrac12\ln(m_1m_2),\qquad r=\tfrac12\ln(m_1/m_2),\qquad
+ g(t)=\ln F_s(t,r),\qquad \alpha=g',\quad \kappa=g'' .
+\end{equation}
+The derivatives are taken at fixed $r$. A maximum of $\alpha$ at $t_\alpha$ marks a local flattening. The first resolved minimum of $\kappa$ after the flattening, at $t_-$, marks the renewed steepening. We use $t_-$ to locate the front, as in Refs.~\cite{pl,dr}, and $t_\alpha$ to define its local contrast.
+
+\heading{Profile construction}
+We evaluate a bicubic spline of the log density in the two log masses and restrict the profiles to the physical domain. For an unsmoothed reference we interpolate each draw first, take the weighted median in density and apply the normalization of Eq.~(1). Piecewise changes in the draw supplying the median can otherwise affect its numerical derivatives. At nonzero width we interpolate the smoothed reference field. We regularize each sampled profile with a Gaussian of dispersion 0.8 sample spacings before differencing.
+
+We search within the highest-density region containing 99.5\% of the probability. On each connected interval with at least 15 samples we require a slope maximum with prominence at least $\max(5\sigma_{\Delta^2\alpha},10^{-3})$ and a curvature minimum with $-\kappa>\max(3\sigma_{\Delta\kappa},10^{-3})$. Here $\Delta$ is a sample difference and $\sigma$ is 1.4826 times the median absolute deviation. We take the last resolved maximum preceding the minimum and use each maximum once. We require $\alpha(t_\alpha)<2$ in the examples. Since the joint density per $\dd m_1\,\dd m_2$ along a fixed-$q$ ray is proportional to $F_s e^{-2t}$, it is decreasing there. A check for overlap with two-dimensional peaks is still required.
+
+\heading{Contrast}
+A distant curvature maximum on the low-mass side can cause the measurement interval to span several distinct flattenings. We start the interval at $t_\alpha$. On the high-mass side let $t_0$ be the first return of $\kappa$ to nonnegative values followed by positive curvature. We set
+\begin{equation}
+ t_E=\min(t_0,\,2t_- -t_\alpha),\qquad
+ u=\frac{t_- - t_\alpha}{t_E-t_\alpha}.
+\end{equation}
+If no return is resolved, only the reflected endpoint is used. Every sample in the interval must lie inside the physical mask and the 99.9\% highest-density region. Otherwise the section has a location and no measured contrast. The local baseline is the straight line joining the endpoints in $(t,g)$. For section $j$ we define
+\begin{equation}
+ c_j=1-\exp\!\left[(1-u)g(t_\alpha)+u g(t_E)-g(t_-)\right].
+\end{equation}
+The quantity $c_j$ vanishes for a power law and is positive when the density at the front exceeds the local baseline. Its sign is retained. The position of the front is independent of the endpoint prescription.
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,font=\small]
+\begin{scope}[x=8.2cm,y=1.65cm]
+\draw[->] (-.36,-.77)--(.39,-.77) node[right] {$t$};
+\draw[->] (-.36,-.77)--(-.36,1.05) node[above] {$g$};
+\draw[ink,very thick,domain=-.335:.31,samples=110] plot (\x,{-2.45*\x+.36*exp(-.5*(\x/.14)^2)});
+\draw[accent,dashed,thick] (-.14,.56135)--(.14,-.12465);
+\foreach \xx/\yy/\tt in {-.14/.56135/t_\alpha,0/.36/t_-,.14/-.12465/t_E}{
+\draw[gray,dotted] (\xx,-.77)node[below,black] {$\tt$}--(\xx,\yy);
+\fill[ink] (\xx,\yy) circle(1.7pt);}
+\draw[accent,very thick] (0,.21835)--(0,.36);
+\node[accent,anchor=west] at (.09,.68){$g(t_-)-g_{\rm base}$};
+\draw[accent,->] (.10,.58)--(.014,.31);
+\end{scope}
+\begin{scope}[shift={(8,0)},x=8.2cm,y=1.65cm]
+\draw[->] (-.36,-.77)--(.39,-.77) node[right] {$t$};
+\draw[->] (-.36,-.77)--(-.36,1.05) node[above] {$\alpha$};
+\foreach \xx/\tt in {-.14/t_\alpha,0/t_-,.14/t_E}{
+\draw[gray,dotted] (\xx,-.77)node[below,black] {$\tt$}--(\xx,.91);}
+\draw[ink,very thick,domain=-.335:.31,samples=110] plot (\x,{.15-.65*(\x/.14)*exp(.5-.5*(\x/.14)^2)});
+\foreach \xx/\yy in {-.14/.8,0/.15,.14/-.5}{\fill[ink] (\xx,\yy) circle(1.7pt);}
+\node[anchor=west] at (.175,.44){front};
+\draw[->] (.17,.395)--(.008,.17);
+\end{scope}
+\end{tikzpicture}
+\end{center}
+\captext{\textbf{FIG. 1.} A monotonic profile $g(t)=-2.45t+0.36\exp[-t^2/(2\sigma^2)]$ with $\sigma=0.14$. The dashed line joins the two endpoints. The log-density excess at the front is $0.36(1-e^{-1/2})$, giving $c_j=0.132$. The right panel shows the slope on a shifted, rescaled vertical axis. It reaches its maximum at $-\sigma$ and decreases most rapidly at $t=0$. For this profile the two endpoint prescriptions coincide.}
+\newpage
+\sect{III. Fronts, finite regions and correspondence}
+\heading{Front construction}
+In order of increasing $r$, we join each section to the compatible front with the smallest displacement in $t_-$ per step in $r$. We allow one missing sample. The displacement per step must be at most $\max(5\delta t,2.5\delta r)$, where $\delta t$ and $\delta r$ are the profile grid spacings. A front must contain at least $N_{\min}=\max(4,\lceil0.06 N_r\rceil)$ sections in the longest connected sequence, with $N_r$ the number of sampled ratios. We define $C_S=\med_j c_j$ on the longest connected sequence of bounded sections when it has at least $N_{\min}$ members. The band between the two endpoint curves defines the measurement region over this sequence. A front can be recovered when the band is too short to measure $C_S$.
+
+We interpolate the central curve on a uniform grid in $r$ and smooth its coordinates. Its representative point is
+\begin{equation}
+ \boldsymbol{x}_{S}=(\exp[\tilde t+\tilde r],\exp[\tilde t-\tilde r]),\qquad
+ \tilde t=\med_j t_{-,j},\qquad \tilde r=\med_j r_j ,
+\end{equation}
+where the medians are taken on the resampled curve. This convention avoids weighting the position toward the denser side of the transition. The two medians need not correspond to the same section.
+
+To compare fronts across widths we use their first, middle and last points in analysis coordinates. In increasing order of width we join a front to an existing group by increasing distance to the group mean in these six coordinates. We admit at most one front per width per group and require a distance no larger than $\sqrt{3}\max(3h,0.08L)$. Unmatched fronts start new groups. We use the member minimizing the sum of distances to the other members as the representative. A group can thus be selected even if there is no front at the smallest width. In the baseline selection a front must recur at $K$ widths. A cut on $C_S$ can additionally be imposed at each qualifying width.
+
+\heading{Peak regions and associated fronts}
+We locate an extremum at its grid position and measure it in the connected component delimited by the half-contrast level $(F_e+F_{\rm base})/2$. For a paired extremum, $F_{\rm base}=F_z$. For the global maximum a shallow neighbouring fluctuation can make the first adjacent saddle arbitrarily close in height to the summit. We instead use the first merger with a peak passing the single-width cut, or zero in the absence of such a merger. We preserve the contrast measured with the original adjacent saddle separately. A one-cell region gives no resolved centroid.
+
+If any section centre of a front lies in the half-contrast region of a qualifying peak at the same width, we associate the entire front group with that peak. For the global maximum we take the union of the original and revised regions for this test. Partial overlap suffices. We record all associations and remove the associated fronts from independent assignment. This convention can suppress a transition that is distinct along part of its extent. Its effect can be evaluated by repeating the assignment with these fronts included.
+
+\heading{Posterior assignment}
+We use peak summits and front positions in a common list. We treat pits separately. For a reference $i$ and a detection $j$ in draw $b$, let $d_{ij}$ be their distance in analysis coordinates. We consider the pairs
+\begin{equation}
+ \mathcal E_b=\{(i,j):d_{ij}\leq d_{\max}\},\qquad d_{\max}=\max(4h,\eta L),\qquad\eta=0.05 .
+\end{equation}
+The physical range allowed by $d_{\max}$ depends on the adopted grid limits. The value 0.05 specifies a fraction of the grid diagonal. Each reference and each detection may occur in at most one pair. Among the assignments containing the largest number of admissible pairs we choose the one minimizing $\sum d_{ij}$. Imposing the bound after the minimization could displace a feasible match in favour of a pair that would subsequently be removed.
+
+For an assigned pair we find the shortest alternative distance involving either member within the same list. We flag the assignment as ambiguous if this distance is less than or equal to $d_{ij}+h$. The ambiguity test includes alternatives just beyond $d_{\max}$. An unambiguous assignment describes the outcome of this geometrical comparison. Its physical interpretation requires separate information.
+\newpage
+\sect{IV. Posterior summaries}
+For a positive reference let $I_{ib}^{P}$ and $I_{ib}^{S}$ indicate assignment to a peak and to a shoulder, respectively. If $B_{ib}$ indicates an ambiguous assignment, we report
+\begin{equation}
+ P_{i,X}=\sum_b w_b I_{ib}^{X},\qquad
+ P_{i,\rm morph}=P_{i,P}+P_{i,S},\qquad
+ P_{i,\rm clean}=\sum_b w_b(1-B_{ib})(I_{ib}^{P}+I_{ib}^{S}).
+\end{equation}
+For a pit only the pit indicator enters. We compute quantiles conditional on an unambiguous assignment of the specified type and a valid measurement. For associations with an external parameter we use the density-weighted peak centroid, the deficit-weighted pit centroid or the front point of Eq.~(6). We keep the original draw indices when conditioning. In particular, a comparison of cosmological correlations for two features can be restricted to the same realizations.
+
+\heading{Other feature classes}
+A ridge or valley requires the original two branches and compatible extrema and saddle. We independently match the endpoints to extrema of the same kind using the distance fraction 0.10 of Ref.~\cite{pl}. A shoulder cannot replace a topological endpoint. For a curve the optional cut is applied to $1-\exp(-\bar c)$, with $\bar c$ the physical arclength-weighted median of the valid transverse log contrasts. For a plateau or depression floor we use $|f_{\rm in}-f_{\rm out}|/\max(f_{\rm in},f_{\rm out})$, where the two densities are the medians inside the region and in its two-step exterior collar. The thresholds for these measurements are independent. We impose no additional cut on them here.
+
+\heading{Sensitivity to the selection}
+The effect of combining two nearby reference features can be evaluated by repeating the assignment with peak-associated fronts included. This changes both the list of references and the draw candidates. A second comparison, at fixed reference catalogue, admits all first-width extrema in the individual draws subject to the original boundary convention. It quantifies how the recovery frequency depends on the draw-level contrast and recurrence requirements. These comparisons use the same ensemble and need no further density estimation.
+
+\heading{Comparison with one-dimensional projections}
+A feature of a projection restricted in mass ratio need not have the same location as the nearest feature of the joint density. For example, writing $x=\ln m_1$ and $y=\ln m_2$, a restricted primary spectrum is proportional to
+\begin{equation}
+ G(x)=\int_{x+\ln q_a}^{x+\ln q_b} F(x,y)\,\dd y .
+\end{equation}
+Its derivative contains the integral of $\partial_x F$ and the difference of the densities on the two moving boundaries. Consequently $G$ can have a maximum without a stationary point of $F$ at the same primary mass. To check correspondence in a given draw one may ask whether a peak summit or a segment of a front lies inside both the measured one-dimensional interval and the specified mass-ratio band at several widths. The test can have more than one solution. An unambiguous two-dimensional assignment by itself cannot establish which structure contributes to the projected peak.
+
+The reported frequencies are conditional on the reconstruction, the smoothing widths and the selection. Neither the contrast cut nor the recurrence requirement calibrates a false-positive probability.
+\vspace{-3pt}
+\begingroup\small
+\renewcommand{\refname}{\normalsize References}
+\begin{thebibliography}{3}\setlength{\itemsep}{0pt}
+\bibitem{pl} M. Mancarella, V. De Renzis and A. Agapito, arXiv:2610.40272 (2026).
+\bibitem{stability} D. Cohen-Steiner, H. Edelsbrunner and J. Harer, Discrete Comput. Geom. \textbf{37}, 103 (2007).
+\bibitem{dr} V. De Renzis, A. Agapito and M. Mancarella, arXiv:2610.10535 (2026).
+\end{thebibliography}
+\endgroup
+\end{document}

@@ -1,5 +1,9 @@
 # Reading the outputs
 
+For the opt-in v1 analysis open [catalogue/reference.csv and
+catalogue/summary.csv](catalogue.md#files). The rest of this guide describes
+the original report files.
+
 Start with `features.csv` and `landscape.pdf` for a 2D run, and the
 `*feature_posterior_summary.csv` tables and `*features_and_support*.pdf`
 figures for a 1D run. Use `results.h5` for draw-level 2D measurements and
@@ -8,7 +12,7 @@ describes how often a feature is recovered across posterior draws;
 population probability describes how much density lies inside its window
 within a draw.
 
-This reference describes version 0.8.8. Optional products depend on the
+This reference describes version 1.0.0. Optional products depend on the
 selected workflow, detected features, plotting settings, ordered-tail
 analysis, and availability of an aligned external parameter. Retain the
 original input file: the numerical result is a derived archive and does
